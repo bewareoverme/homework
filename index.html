@@ -94,7 +94,7 @@ main{padding-bottom:84px}
 <div class="hud">
 <div class="top"><h1>Постер-квест <span id="raid" style="color:var(--mut);font-size:12px"></span></h1><div class="score" id="sc"><span id="pts">0</span> XP</div></div>
 <div class="bar"><i id="prog"></i></div>
-<div class="sub"><span id="cnt">0 / 17</span><span id="lvl"></span></div>
+<div class="sub"><span id="cnt">0 / 17</span><span id="lvl"></span></div><div class="sub"><span id="sync" style="color:var(--mut)">● подключаюсь…</span></div>
 </div>
 <section id="vMap" class="view"><div class="mapbox"><div id="map" aria-label="Карта квеста"></div><div class="mfloat"><div id="geo" class="geo">Включаю геолокацию…</div><div id="mis" class="mis"></div></div></div></section>
 
@@ -133,8 +133,8 @@ main{max-width:760px;margin:auto;padding:12px 14px 40px}
 <section id="vList" class="view">
 <div class="mis" id="mis2"></div>
 <div id="list"></div>
-<button class="pk" id="bShare" style="width:100%;margin-top:14px">Скинуть прогресс другу</button>
-<p class="hint" id="syncnote">Прогресс и фото хранятся на этом телефоне. Если телефон сядет, скинь другу ссылку с прогрессом, и он продолжит с того же места.</p>
+<button class="pk" id="bShare" style="width:100%;margin-top:14px">Позвать в команду</button>
+<p class="hint" id="syncnote">Все, кто открыл эту ссылку, играют одной командой: точки, XP и ачивки синхронизируются сами. Фото остаются на телефоне того, кто снял.</p>
 </section>
 <section id="vRew" class="view">
 <div class="sec" style="margin-top:6px"><h2>Ачивки</h2><div class="grid" id="achs"></div></div>
@@ -237,7 +237,20 @@ const mult=()=>1+(G.raid-1)*0.1;
 const lvl=()=>LV.filter(l=>G.xp>=l[0]).pop()[1];
 const resolved=p=>S()[p.id]&&S()[p.id].st&&S()[p.id].st!=="later";
 const route=id=>R.find(r=>r.id===id);
-function persist(){try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e){
+const TOPIC="chandra-quest-k7p2x9v4m";let syncing=false;
+function slim(){const sp={};for(const id in G.spots)sp[id]={st:G.spots[id].st,at:G.spots[id].at};return{raid:G.raid,xp:G.xp,ach:G.ach,spots:sp,rb:Object.keys(G).filter(k=>k[0]==="_"),t:Date.now()}}
+function pub(){if(syncing)return;fetch("https://ntfy.sh/"+TOPIC,{method:"POST",body:JSON.stringify(slim())}).then(()=>setSync(true)).catch(()=>setSync(false))}
+function setSync(ok){const e=$("sync");if(e){e.textContent=ok?"● онлайн, команда видит прогресс":"● нет связи, прогресс сохранится и отправится позже";e.style.color=ok?"var(--a2)":"var(--a1)"}}
+function merge(v){if(!v||!v.spots)return false;let ch=false;
+if(v.raid>G.raid){G.raid=v.raid;G.spots={};ch=true}else if(v.raid<G.raid)return false;
+if(v.xp>G.xp){G.xp=v.xp;ch=true}
+for(const k in v.ach||{})if(!G.ach[k]){G.ach[k]=v.ach[k];ch=true}
+for(const id in v.spots){const a=G.spots[id],b=v.spots[id];if(!a||(b.at||0)>(a.at||0)){G.spots[id]=Object.assign({},a&&a.st===b.st?a:{},b);ch=true}}
+(v.rb||[]).forEach(k=>{if(!G[k]){G[k]=1;ch=true}});return ch}
+function remote(v,quiet){if(merge(v)){syncing=true;persist();syncing=false;render();if(!quiet)toast("Команда обновила прогресс")}}
+function startSync(){fetch("https://ntfy.sh/"+TOPIC+"/json?poll=1&since=all").then(r=>r.text()).then(t=>{const ls=t.trim().split("\n").filter(Boolean);for(const l of ls){try{const m=JSON.parse(l);if(m.event==="message")remote(JSON.parse(m.message),true)}catch(e){}}setSync(true);pub()}).catch(()=>setSync(false));
+try{const es=new EventSource("https://ntfy.sh/"+TOPIC+"/sse");es.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event==="message"){const v=JSON.parse(m.message);remote(v,false)}}catch(x){}};es.onerror=()=>setSync(false);es.onopen=()=>setSync(true)}catch(e){}}
+function persist(){pub();try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e){
  for(const id in G.spots)if(G.spots[id].img){delete G.spots[id].img;break}
  try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e2){}}}
 function head(){const n=P.filter(resolved).length;$("pts").textContent=G.xp;$("cnt").textContent="Рейд: "+n+" / "+P.length+" точек";$("prog").style.width=(n/P.length*100)+"%";$("lvl").textContent="Уровень: "+lvl()+(G.raid>1?" · XP x"+mult().toFixed(1):"");$("raid").textContent="· рейд #"+G.raid;document.body.className=G.theme}
@@ -325,7 +338,7 @@ try{if(navigator.share){await navigator.share({title:"Постер-квест Ч
 try{await navigator.clipboard.writeText(url);toast("Ссылка скопирована, скинь другу")}catch(e){prompt("Скопируй ссылку",url)}};
 if(location.hash.startsWith("#s=")){try{const v=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
 if(v.raid>=G.raid){if(v.raid>G.raid)G.spots={};G.raid=v.raid;G.xp=Math.max(G.xp,v.xp);G.ach=Object.assign({},v.ach,G.ach);for(const id in v.spots){if(!G.spots[id]||(v.spots[id].at||0)>(G.spots[id].at||0))G.spots[id]=Object.assign({},G.spots[id]||{},v.spots[id])}(v.rb||[]).forEach(k=>G[k]=1);persist();setTimeout(()=>{toast("Прогресс друга загружен. Погнали!");confetti(50)},600)}}catch(e){}history.replaceState(null,"",location.pathname)}
-tab("vMap");render();
+tab("vMap");render();startSync();
 }
 </script>
 
