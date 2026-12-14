@@ -230,14 +230,14 @@ const ACH=[["first","Первая кровь","Повесил первый по�
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let G={raid:1,xp:0,ach:{},theme:"",streak:0,spots:{}};
-try{G=Object.assign(G,JSON.parse(localStorage.getItem("pq3")||"{}"))}catch(e){}
+try{G=Object.assign(G,JSON.parse(localStorage.getItem("pq4")||"{}"))}catch(e){}
 let cur=null,lastPhoto=null,me=null,dismissed={};
 const S=()=>G.spots;
 const mult=()=>1+(G.raid-1)*0.1;
 const lvl=()=>LV.filter(l=>G.xp>=l[0]).pop()[1];
 const resolved=p=>S()[p.id]&&S()[p.id].st&&S()[p.id].st!=="later";
 const route=id=>R.find(r=>r.id===id);
-const TOPIC="chandra-quest-k7p2x9v4m";let syncing=false;
+const TOPIC="chandra-quest-d8246c3a6019";let syncing=false;
 function slim(){const sp={};for(const id in G.spots)sp[id]={st:G.spots[id].st,at:G.spots[id].at};return{raid:G.raid,xp:G.xp,ach:G.ach,spots:sp,rb:Object.keys(G).filter(k=>k[0]==="_"),t:Date.now()}}
 function pub(){if(syncing)return;fetch("https://ntfy.sh/"+TOPIC,{method:"POST",body:JSON.stringify(slim())}).then(()=>setSync(true)).catch(()=>setSync(false))}
 function setSync(ok){const e=$("sync");if(e){e.textContent=ok?"● онлайн, команда видит прогресс":"● нет связи, прогресс сохранится и отправится позже";e.style.color=ok?"var(--a2)":"var(--a1)"}}
@@ -250,9 +250,9 @@ for(const id in v.spots){const a=G.spots[id],b=v.spots[id];if(!a||(b.at||0)>(a.a
 function remote(v,quiet){if(merge(v)){syncing=true;persist();syncing=false;render();if(!quiet)toast("Команда обновила прогресс")}}
 function startSync(){fetch("https://ntfy.sh/"+TOPIC+"/json?poll=1&since=all").then(r=>r.text()).then(t=>{const ls=t.trim().split("\n").filter(Boolean);for(const l of ls){try{const m=JSON.parse(l);if(m.event==="message")remote(JSON.parse(m.message),true)}catch(e){}}setSync(true);pub()}).catch(()=>setSync(false));
 try{const es=new EventSource("https://ntfy.sh/"+TOPIC+"/sse");es.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event==="message"){const v=JSON.parse(m.message);remote(v,false)}}catch(x){}};es.onerror=()=>setSync(false);es.onopen=()=>setSync(true)}catch(e){}}
-function persist(){pub();try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e){
+function persist(){pub();try{localStorage.setItem("pq4",JSON.stringify(G))}catch(e){
  for(const id in G.spots)if(G.spots[id].img){delete G.spots[id].img;break}
- try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e2){}}}
+ try{localStorage.setItem("pq4",JSON.stringify(G))}catch(e2){}}}
 function head(){const n=P.filter(resolved).length;$("pts").textContent=G.xp;$("cnt").textContent="Рейд: "+n+" / "+P.length+" точек";$("prog").style.width=(n/P.length*100)+"%";$("lvl").textContent="Уровень: "+lvl()+(G.raid>1?" · XP x"+mult().toFixed(1):"");$("raid").textContent="· рейд #"+G.raid;document.body.className=G.theme}
 const HAS=!!window.L;const map=HAS?L.map("map",{zoomControl:false,attributionControl:false}).setView([16.045,108.243],13):null;
 if(HAS)L.control.attribution({position:"topright"}).addTo(map);if(HAS)L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
