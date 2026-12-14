@@ -48,12 +48,35 @@ h1{font-size:17px}
 @keyframes pulse{50%{transform:scale(1.35)}}
 .flow{animation:dash 1.4s linear infinite}
 @keyframes dash{to{stroke-dashoffset:-24}}
+
+.hud{background:linear-gradient(180deg,var(--bg) 85%,transparent);border:0;box-shadow:none}
+h1{font-size:18px;background:linear-gradient(90deg,var(--ink),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.score{background:linear-gradient(135deg,var(--a1),var(--gold));color:#120a24;padding:6px 14px;border-radius:999px;font-size:17px;box-shadow:0 0 22px color-mix(in srgb,var(--a1) 55%,transparent)}
+.bar{height:12px;border-radius:999px;margin-left:14px;margin-right:14px;position:relative}
+.bar i{border-radius:999px;position:relative;overflow:hidden}
+.bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:shine 2.2s infinite;transform:translateX(-100%)}
+@keyframes shine{to{transform:translateX(100%)}}
+#map{border:2px solid color-mix(in srgb,var(--a1) 60%,transparent);border-radius:22px;box-shadow:0 0 30px color-mix(in srgb,var(--a1) 30%,transparent);height:38vh}
+.mis{margin-top:8px;background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 30%,var(--card)),var(--card));border:1px solid color-mix(in srgb,var(--a1) 50%,var(--line));border-radius:18px;padding:10px 12px}
+.mt{font-size:12px;color:var(--gold);font-weight:600}
+.mn{font:800 17px Unbounded,sans-serif;margin:2px 0 8px}
+.mr{display:flex;gap:8px}.mr>*{flex:1}
+.mgo{display:flex;align-items:center;justify-content:center;background:var(--a2);color:#120a24;border-radius:12px;min-height:44px;font-weight:700;text-decoration:none}
+.mhere{background:var(--gold)}
+.card{border-radius:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--ink) 5%,var(--card)),var(--card))}
+.card.done{border:2px solid var(--gold);box-shadow:0 0 18px color-mix(in srgb,var(--gold) 25%,transparent)}
+.num{box-shadow:0 0 14px color-mix(in srgb,currentColor 0%,transparent)}
+.route{padding:10px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.ach{border-radius:18px;text-align:center;padding:14px 10px}
+.ach.on{background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 22%,var(--card)),var(--card));animation:pop .6s}
+.ach b{font-size:15px;margin-bottom:4px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--ink)}
 </style>
 <div class="hud">
 <div class="top"><h1>Постер-квест <span id="raid" style="color:var(--mut);font-size:12px"></span></h1><div class="score" id="sc"><span id="pts">0</span> XP</div></div>
 <div class="bar"><i id="prog"></i></div>
 <div class="sub"><span id="cnt">0 / 17</span><span id="lvl"></span></div>
-<div class="mapbox"><div id="map" aria-label="Карта квеста"></div><div id="geo" class="geo">Включаю геолокацию…</div></div>
+<div class="mapbox"><div id="map" aria-label="Карта квеста"></div><div id="geo" class="geo">Включаю геолокацию…</div><div id="mis" class="mis"></div></div>
 </div>
 
 <style>
@@ -194,11 +217,11 @@ function persist(){try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e){
  for(const id in G.spots)if(G.spots[id].img){delete G.spots[id].img;break}
  try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e2){}}}
 function head(){const n=P.filter(resolved).length;$("pts").textContent=G.xp;$("cnt").textContent="Рейд: "+n+" / "+P.length+" точек";$("prog").style.width=(n/P.length*100)+"%";$("lvl").textContent="Уровень: "+lvl()+(G.raid>1?" · XP x"+mult().toFixed(1):"");$("raid").textContent="· рейд #"+G.raid;document.body.className=G.theme}
-const map=L.map("map",{zoomControl:false,attributionControl:true}).setView([16.045,108.243],13);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertile/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"© OpenStreetMap, © CARTO"}).addTo(map);
-const lines=R.map(r=>L.polyline([],{weight:4,dashArray:"8 8",opacity:.85,className:"flow"}).addTo(map));
+const HAS=!!window.L;const map=HAS?L.map("map",{zoomControl:false,attributionControl:true}).setView([16.045,108.243],13):null;
+if(HAS)L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"© OpenStreetMap, © CARTO"}).addTo(map);
+const lines=HAS?R.map(r=>L.polyline([],{weight:4,dashArray:"8 8",opacity:.9,className:"flow"}).addTo(map)):[];
 const marks={};let meMark=null;
-function draw(){
+function draw(){if(!HAS){mission();return}
 const cs=getComputedStyle(document.body),col=v=>cs.getPropertyValue(v).trim(),gold=col("--gold");
 R.forEach((r,i)=>{lines[i].setLatLngs(P.filter(p=>p.r===r.id).map(p=>[p.lat,p.lng]));lines[i].setStyle({color:col(r.v)})});
 const nx=nextP();
@@ -207,10 +230,11 @@ const ic=L.divIcon({className:"",iconSize:[30,30],iconAnchor:[15,15],html:'<div 
 if(!marks[p.id]){marks[p.id]=L.marker([p.lat,p.lng],{icon:ic}).addTo(map).bindPopup('<b>'+esc(p.n)+'</b><br><a href="https://www.google.com/maps/dir/?api=1&destination='+p.lat+","+p.lng+'&travelmode=two-wheeler" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:8px 12px;background:#ffc93c;color:#120a24;border-radius:10px;font-weight:700;text-decoration:none">Маршрут в Google Maps</a>').on("click",()=>{const c=$("c_"+p.id);c.scrollIntoView({behavior:"smooth",block:"center"});c.classList.remove("flash");void c.offsetWidth;c.classList.add("flash")})}else marks[p.id].setIcon(ic)})}
 const dist=(a,b)=>{const R0=6371000,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t,x=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R0*Math.asin(Math.sqrt(x))};
 function nextP(){const open=P.filter(p=>!resolved(p));if(!open.length)return null;if(!me)return open[0];return open.reduce((a,b)=>dist(me,a)<dist(me,b)?a:b)}
-function geoText(){if(!me)return;const nx=nextP();if(!nx){$("geo").textContent="Все точки закрыты. Ты легенда!";return}const d=dist(me,nx);$("geo").textContent="Ближайшая цель: "+nx.n+" — "+(d<1000?Math.round(d)+" м":(d/1000).toFixed(1)+" км")}
+function mission(){const nx=nextP(),el=$("mis");if(!nx){el.innerHTML='<div class="mt">Все миссии выполнены</div><div class="mn">Ты легенда Дананга. Начни новый рейд!</div>';return}const i=P.indexOf(nx)+1,d=me?dist(me,nx):null;el.innerHTML='<div class="mt">Следующая миссия · #'+i+(d!=null?" · "+(d<1000?Math.round(d)+" м":(d/1000).toFixed(1)+" км"):"")+'</div><div class="mn">'+esc(nx.n)+'</div><div class="mr"><a class="mgo" href="https://www.google.com/maps/dir/?api=1&destination='+nx.lat+","+nx.lng+'&travelmode=two-wheeler" target="_blank" rel="noopener">🧭 Маршрут</a><button class="mhere" data-here="'+nx.id+'">Я на месте</button></div>'}
+function geoText(){mission();if(!me)return;const nx=nextP();if(!nx){$("geo").textContent="Все точки закрыты. Ты легенда!";return}const d=dist(me,nx);$("geo").textContent="Ближайшая цель: "+nx.n+" — "+(d<1000?Math.round(d)+" м":(d/1000).toFixed(1)+" км")}
 if("geolocation" in navigator){let first=true;navigator.geolocation.watchPosition(pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude};
-if(!meMark)meMark=L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",iconSize:[18,18],iconAnchor:[9,9],html:'<div class="me"></div>'}),zIndexOffset:1000}).addTo(map);else meMark.setLatLng([me.lat,me.lng]);
-if(first){first=false;const nx=nextP();if(nx)map.fitBounds([[me.lat,me.lng],[nx.lat,nx.lng]],{padding:[40,40],maxZoom:17});draw()}
+if(HAS&&!meMark)meMark=L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",iconSize:[18,18],iconAnchor:[9,9],html:'<div class="me"></div>'}),zIndexOffset:1000}).addTo(map);else if(meMark)meMark.setLatLng([me.lat,me.lng]);
+if(first){first=false;const nx=nextP();if(nx&&HAS)map.fitBounds([[me.lat,me.lng],[nx.lat,nx.lng]],{padding:[40,40],maxZoom:17});draw()}
 geoText();
 if(!$("ask").classList.contains("on")&&!$("win").classList.contains("on")){const near=P.find(p=>!resolved(p)&&!dismissed[p.id]&&dist(me,p)<60);if(near){dismissed[near.id]=1;try{navigator.vibrate&&navigator.vibrate([100,60,100])}catch(e){}openAsk(near.id,true)}}
 },err=>{$("geo").textContent="Геолокация выключена: разреши доступ к местоположению в браузере, чтобы игра ловила точки сама."},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}else $("geo").textContent="Этот браузер не даёт геолокацию.";
