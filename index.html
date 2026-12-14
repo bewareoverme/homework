@@ -72,13 +72,31 @@ h1{font-size:18px;background:linear-gradient(90deg,var(--ink),var(--a2));-webkit
 .ach.on{background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 22%,var(--card)),var(--card));animation:pop .6s}
 .ach b{font-size:15px;margin-bottom:4px}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--ink)}
+
+.hud{padding-bottom:8px}
+.view{display:none}.view.on{display:block;animation:fade .25s}
+.mapbox{max-width:none;margin:0;padding:0;position:relative}
+#map{height:calc(100dvh - 92px - 64px);max-height:none;border-radius:0;border:0;box-shadow:none}
+.mfloat{position:absolute;left:10px;right:10px;bottom:10px;z-index:500}
+.mfloat .geo{background:color-mix(in srgb,var(--bg) 80%,transparent);border-radius:10px;padding:4px 8px;margin-bottom:6px;display:inline-block}
+.mfloat .mis{margin:0;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+main{padding-bottom:84px}
+#mis2{margin:4px 0 6px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:600;display:flex;background:color-mix(in srgb,var(--card) 92%,#000);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;background:transparent;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:0;font-size:20px;min-height:52px;line-height:1.1}
+.tabs button span{font-size:12px}
+.tabs button.on{color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.leaflet-popup-content{margin:10px 12px}
+.pp b{font-size:15px}.pp .r{display:flex;gap:6px;margin-top:8px}
+.pp a,.pp button{flex:1;min-height:40px;border-radius:10px;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;text-decoration:none;padding:0 10px}
+.pp a{background:var(--a2);color:#120a24!important}.pp button{background:var(--gold)}
 </style>
 <div class="hud">
 <div class="top"><h1>Постер-квест <span id="raid" style="color:var(--mut);font-size:12px"></span></h1><div class="score" id="sc"><span id="pts">0</span> XP</div></div>
 <div class="bar"><i id="prog"></i></div>
 <div class="sub"><span id="cnt">0 / 17</span><span id="lvl"></span></div>
-<div class="mapbox"><div id="map" aria-label="Карта квеста"></div><div id="geo" class="geo">Включаю геолокацию…</div><div id="mis" class="mis"></div></div>
 </div>
+<section id="vMap" class="view"><div class="mapbox"><div id="map" aria-label="Карта квеста"></div><div class="mfloat"><div id="geo" class="geo">Включаю геолокацию…</div><div id="mis" class="mis"></div></div></div></section>
 
 <style>
 main{max-width:760px;margin:auto;padding:12px 14px 40px}
@@ -112,15 +130,20 @@ main{max-width:760px;margin:auto;padding:12px 14px 40px}
 .raidbtn{background:var(--a1);color:#fff;width:100%;margin-top:14px}
 </style>
 <main>
-<p class="hint">Карта сверху всегда на виду, синяя точка — это ты. Когда подъедешь к точке ближе 60 м, игра сама спросит, повесил ли ты постер. Нажмёшь на точку на карте, и список прокрутится к ней.</p>
-<div class="col" style="margin-bottom:8px"><button class="pk" id="bShare">Скинуть прогресс другу</button></div>
+<section id="vList" class="view">
+<div class="mis" id="mis2"></div>
 <div id="list"></div>
-<div class="sec"><h2>Ачивки</h2><div class="grid" id="achs"></div></div>
+<button class="pk" id="bShare" style="width:100%;margin-top:14px">Скинуть прогресс другу</button>
+<p class="hint" id="syncnote">Прогресс и фото хранятся на этом телефоне. Если телефон сядет, скинь другу ссылку с прогрессом, и он продолжит с того же места.</p>
+</section>
+<section id="vRew" class="view">
+<div class="sec" style="margin-top:6px"><h2>Ачивки</h2><div class="grid" id="achs"></div></div>
 <div class="sec"><h2>Темы оформления</h2><p class="hint">Открываются за XP, а XP копится между рейдами.</p><div class="grid" id="themes"></div>
 <button class="raidbtn" id="bRaid">Начать новый рейд</button>
-<p class="hint">Новый рейд обнуляет точки на карте, а XP, ачивки и темы сохраняются. Каждый следующий рейд даёт на 10% больше XP.</p></div>
-<p class="hint" id="syncnote">Прогресс и фото хранятся на этом телефоне. Чтобы друг продолжил с того же места, нажми «Скинуть прогресс другу» и отправь ему ссылку.</p>
+<p class="hint">Новый рейд обнуляет точки, а XP, ачивки и темы сохраняются. Каждый следующий рейд даёт на 10% больше XP.</p></div>
+</section>
 </main>
+<nav class="tabs"><button data-tab="vMap" class="on">🗺️<span>Карта</span></button><button data-tab="vList">📍<span>Точки</span></button><button data-tab="vRew">🏆<span>Награды</span></button></nav>
 
 <style>
 .ov{position:fixed;inset:0;background:rgba(5,2,15,.88);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
@@ -218,8 +241,8 @@ function persist(){try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e){
  for(const id in G.spots)if(G.spots[id].img){delete G.spots[id].img;break}
  try{localStorage.setItem("pq3",JSON.stringify(G))}catch(e2){}}}
 function head(){const n=P.filter(resolved).length;$("pts").textContent=G.xp;$("cnt").textContent="Рейд: "+n+" / "+P.length+" точек";$("prog").style.width=(n/P.length*100)+"%";$("lvl").textContent="Уровень: "+lvl()+(G.raid>1?" · XP x"+mult().toFixed(1):"");$("raid").textContent="· рейд #"+G.raid;document.body.className=G.theme}
-const HAS=!!window.L;const map=HAS?L.map("map",{zoomControl:false,attributionControl:true}).setView([16.045,108.243],13):null;
-if(HAS)L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+const HAS=!!window.L;const map=HAS?L.map("map",{zoomControl:false,attributionControl:false}).setView([16.045,108.243],13):null;
+if(HAS)L.control.attribution({position:"topright"}).addTo(map);if(HAS)L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
 const lines=HAS?R.map(r=>L.polyline([],{weight:4,dashArray:"8 8",opacity:.9,className:"flow"}).addTo(map)):[];
 const marks={};let meMark=null;
 function draw(){if(!HAS){mission();return}
@@ -228,11 +251,11 @@ R.forEach((r,i)=>{lines[i].setLatLngs(P.filter(p=>p.r===r.id).map(p=>[p.lat,p.ln
 const nx=nextP();
 P.forEach((p,i)=>{const s=S()[p.id]||{},d=s.st==="ok",f=s.st&&s.st!=="ok"&&s.st!=="later",c=d?gold:f?"#6b5f86":col(route(p.r).v);
 const ic=L.divIcon({className:"",iconSize:[30,30],iconAnchor:[15,15],html:'<div class="pin'+(nx===p?" nx":"")+'" style="background:'+c+(p.k===2?";width:36px;height:36px":"")+'">'+(d?"✓":f?"✕":i+1)+'</div>'});
-if(!marks[p.id]){marks[p.id]=L.marker([p.lat,p.lng],{icon:ic}).addTo(map).bindPopup('<b>'+esc(p.n)+'</b><br><a href="https://www.google.com/maps/dir/?api=1&destination='+p.lat+","+p.lng+'&travelmode=two-wheeler" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:8px 12px;background:#ffc93c;color:#120a24;border-radius:10px;font-weight:700;text-decoration:none">Маршрут в Google Maps</a>').on("click",()=>{const c=$("c_"+p.id);c.scrollIntoView({behavior:"smooth",block:"center"});c.classList.remove("flash");void c.offsetWidth;c.classList.add("flash")})}else marks[p.id].setIcon(ic)})}
+if(!marks[p.id]){marks[p.id]=L.marker([p.lat,p.lng],{icon:ic}).addTo(map).bindPopup(()=>{const st=S()[p.id]||{};return '<div class="pp"><b>'+esc(p.n)+'</b><br><span style="font-size:12px;opacity:.8">'+esc(p.a)+'</span><div class="r"><a href="https://www.google.com/maps/dir/?api=1&destination='+p.lat+','+p.lng+'&travelmode=two-wheeler" target="_blank" rel="noopener">🧭 Маршрут</a><button data-here="'+p.id+'">'+(st.st==="ok"?"Перевесить":"Я на месте")+'</button></div></div>'})}else marks[p.id].setIcon(ic)})}
 const dist=(a,b)=>{const R0=6371000,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t,x=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R0*Math.asin(Math.sqrt(x))};
 function nextP(){const open=P.filter(p=>!resolved(p));if(!open.length)return null;if(!me)return open[0];return open.reduce((a,b)=>dist(me,a)<dist(me,b)?a:b)}
 function mission(){const nx=nextP(),el=$("mis");if(!nx){el.innerHTML='<div class="mt">Все миссии выполнены</div><div class="mn">Ты легенда Дананга. Начни новый рейд!</div>';return}const i=P.indexOf(nx)+1,d=me?dist(me,nx):null;el.innerHTML='<div class="mt">Следующая миссия · #'+i+(d!=null?" · "+(d<1000?Math.round(d)+" м":(d/1000).toFixed(1)+" км"):"")+'</div><div class="mn">'+esc(nx.n)+'</div><div class="mr"><a class="mgo" href="https://www.google.com/maps/dir/?api=1&destination='+nx.lat+","+nx.lng+'&travelmode=two-wheeler" target="_blank" rel="noopener">🧭 Маршрут</a><button class="mhere" data-here="'+nx.id+'">Я на месте</button></div>'}
-function geoText(){mission();if(!me)return;const nx=nextP();if(!nx){$("geo").textContent="Все точки закрыты. Ты легенда!";return}const d=dist(me,nx);$("geo").textContent="Ближайшая цель: "+nx.n+" — "+(d<1000?Math.round(d)+" м":(d/1000).toFixed(1)+" км")}
+function geoText(){mission();if($("mis2"))$("mis2").innerHTML=$("mis").innerHTML;if(!me)return;const nx=nextP();if(!nx){$("geo").textContent="Все точки закрыты. Ты легенда!";return}const d=dist(me,nx);$("geo").textContent="Ближайшая цель: "+nx.n+" — "+(d<1000?Math.round(d)+" м":(d/1000).toFixed(1)+" км")}
 if("geolocation" in navigator){let first=true;navigator.geolocation.watchPosition(pos=>{me={lat:pos.coords.latitude,lng:pos.coords.longitude};
 if(HAS&&!meMark)meMark=L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",iconSize:[18,18],iconAnchor:[9,9],html:'<div class="me"></div>'}),zIndexOffset:1000}).addTo(map);else if(meMark)meMark.setLatLng([me.lat,me.lng]);
 if(first){first=false;const nx=nextP();if(nx&&HAS)map.fitBounds([[me.lat,me.lng],[nx.lat,nx.lng]],{padding:[40,40],maxZoom:17});draw()}
@@ -249,7 +272,9 @@ h+='<div class="card'+(done?" done":"")+'" id="c_'+p.id+'"><div class="num" styl
 $("list").innerHTML=h;
 $("achs").innerHTML=ACH.map(a=>'<div class="ach'+(G.ach[a[0]]?" on":"")+'"><b>'+(G.ach[a[0]]?"🏆 ":"🔒 ")+a[1]+'</b>'+a[2]+'</div>').join("");
 $("themes").innerHTML=THEMES.map(t=>'<button class="th'+(G.theme===t[0]?" cur":"")+'" data-th="'+t[0]+'"'+(G.xp<t[1]?" disabled":"")+' style="background:linear-gradient(135deg,'+t[3]+','+t[4]+')"><b>'+t[2]+'</b><br>'+(G.xp<t[1]?"🔒 "+t[1]+" XP":G.theme===t[0]?"надета":"надеть")+'</button>').join("")}
-function render(){head();draw();list();geoText()}
+function render(){head();draw();list();geoText();$("mis2").innerHTML=$("mis").innerHTML}
+function tab(id){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id===id));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===id));window.scrollTo(0,0);if(id==="vMap"&&HAS)setTimeout(()=>map.invalidateSize(),50)}
+document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)tab(b.dataset.tab)});
 function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3100)}
 function confetti(n){const cs=getComputedStyle(document.body),c=["--gold","--a1","--a2","--a3"].map(v=>cs.getPropertyValue(v));for(let i=0;i<n;i++){const e=document.createElement("i");e.className="cf";e.style.left=Math.random()*100+"vw";e.style.background=c[i%4];e.style.setProperty("--dx",(Math.random()*200-100)+"px");e.style.animationDelay=Math.random()*.6+"s";e.style.borderRadius=i%3?"2px":"50%";document.body.appendChild(e);setTimeout(()=>e.remove(),2900)}}
 function unlock(k){if(G.ach[k])return"";G.ach[k]=Date.now();const a=ACH.find(x=>x[0]===k);setTimeout(()=>toast("🏆 Ачивка: "+a[1]),900);return a[1]}
@@ -260,13 +285,13 @@ function routeBonus(p){const done=P.filter(x=>x.r===p.r).every(resolved);if(!don
 function win(title,res,line,rb){$("winT").textContent=title;$("winXP").textContent="+"+(res.g+(rb?rb.g:0))+" XP";$("winP").textContent=line+(rb?" Маршрут закрыт, бонус +"+rb.g+"!":"");const u=[...res.nt,...(rb?rb.nt:[])].map(t=>"🎨 Новая тема: "+t).concat([...res.nl,...(rb?rb.nl:[])].map(l=>"⬆ Новый уровень: "+l));$("winU").textContent=u.join(" · ");$("bSendW").style.display=lastPhoto?"block":"none";$("win").classList.add("on");confetti(rb||u.length?90:45);try{navigator.vibrate&&navigator.vibrate([60,40,140])}catch(e){}}
 function openAsk(id,auto){cur=P.find(p=>p.id===id);$("askT").textContent=cur.n;$("askP").textContent=auto?"Ты подъехал к точке! Что по постеру?":"Ты на точке. Что по постеру?";$("askBtns").style.display="flex";$("photoStep").style.display="none";$("err").textContent="";$("ask").classList.add("on")}
 const close=()=>$("ask").classList.remove("on");
-function finishCard(id){render();const c=$("c_"+id);if(c){c.classList.add("flash");c.scrollIntoView({behavior:"smooth",block:"center"})}}
+function finishCard(id){render();const c=$("c_"+id);if(c&&$("vList").classList.contains("on")){c.classList.add("flash");c.scrollIntoView({behavior:"smooth",block:"center"})}}
 async function shrink(f,m,q){const img=await createImageBitmap(f);const sc=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return{blob:await new Promise(r=>c.toBlob(r,"image/jpeg",.85)),thumb:(()=>{const t=document.createElement("canvas"),k=Math.min(1,480/Math.max(c.width,c.height));t.width=c.width*k;t.height=c.height*k;t.getContext("2d").drawImage(c,0,0,t.width,t.height);return t.toDataURL("image/jpeg",q)})()}}
 async function sendPhoto(file,name){const text="Постер Чандры висит: "+name;try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return}}catch(e){if(e.name==="AbortError")return}
 const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();toast("Фото сохранено, отправь его из галереи")}
 function dataToFile(d,n){const b=atob(d.split(",")[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new File([u],n,{type:"image/jpeg"})}
 document.addEventListener("click",e=>{
-const b=e.target.closest("[data-here]");if(b){openAsk(b.dataset.here);return}
+const b=e.target.closest("[data-here]");if(b){if(HAS)map.closePopup();openAsk(b.dataset.here);return}
 const sd=e.target.closest("[data-send]");if(sd){const p=P.find(x=>x.id===sd.dataset.send);sendPhoto(dataToFile(S()[p.id].img,"poster-"+p.id+".jpg"),p.n);return}
 const t=e.target.closest("[data-th]");if(t&&!t.disabled){G.theme=t.dataset.th;persist();render();confetti(25);return}
 const o=e.target.closest("[data-o]");if(!o)return;const k=o.dataset.o;
@@ -300,7 +325,7 @@ try{if(navigator.share){await navigator.share({title:"Постер-квест Ч
 try{await navigator.clipboard.writeText(url);toast("Ссылка скопирована, скинь другу")}catch(e){prompt("Скопируй ссылку",url)}};
 if(location.hash.startsWith("#s=")){try{const v=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
 if(v.raid>=G.raid){if(v.raid>G.raid)G.spots={};G.raid=v.raid;G.xp=Math.max(G.xp,v.xp);G.ach=Object.assign({},v.ach,G.ach);for(const id in v.spots){if(!G.spots[id]||(v.spots[id].at||0)>(G.spots[id].at||0))G.spots[id]=Object.assign({},G.spots[id]||{},v.spots[id])}(v.rb||[]).forEach(k=>G[k]=1);persist();setTimeout(()=>{toast("Прогресс друга загружен. Погнали!");confetti(50)},600)}}catch(e){}history.replaceState(null,"",location.pathname)}
-render();
+tab("vMap");render();
 }
 </script>
 
